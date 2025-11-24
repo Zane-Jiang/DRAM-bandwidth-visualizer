@@ -8,7 +8,7 @@ import argparse
 import sys
 import warnings
 
-def parse_bandwidth_csv(filepath, mode):
+def parse_bandwidth_csv(filepath, mode, output_path):
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", UserWarning)
@@ -114,14 +114,15 @@ def parse_bandwidth_csv(filepath, mode):
 
     plt.tight_layout(rect=[0, 0, 0.85, 1])
     plt.show()
-    plt.savefig("bandwidth.png")
+    plt.savefig(f"{output_path}")
 
 def main():
     parser = argparse.ArgumentParser(description="Visualize pcm-memory.x CSV bandwidth data.", formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument('-f', '--file', required=True, help="Input CSV file path")
     parser.add_argument('-m', '--mode', choices=['rw', 'total'], default='rw', help="Chart mode: rw - read/write; total - total bandwidth")
+    parser.add_argument('-o', '--output', required=True, help="Output image file path")
     args = parser.parse_args()
-    parse_bandwidth_csv(args.file, args.mode)
+    parse_bandwidth_csv(args.file, args.mode,args.output)
 
 if __name__ == "__main__":
     main()
