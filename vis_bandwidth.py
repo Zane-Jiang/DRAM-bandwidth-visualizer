@@ -22,8 +22,8 @@ def parse_bandwidth_csv(filepath, mode, output_path):
 
     cols = df.columns.to_list()
 
-    if 'Date' in cols[0][1] and 'Time' in cols[1][1]:
-        cols[0] = ('Info', 'Date')
+    if 'RDT' in cols[0][1] and 'Time' in cols[1][1]:
+        cols[0] = ('Info', 'RDT')
         cols[1] = ('Info', 'Time')
     else:
         print("Error: CSV header does not match expected format.")
@@ -32,12 +32,12 @@ def parse_bandwidth_csv(filepath, mode, output_path):
     df.columns = pd.MultiIndex.from_tuples(cols)
 
     try:
-        df['Datetime'] = pd.to_datetime(df[('Info', 'Date')] + ' ' + df[('Info', 'Time')], errors='coerce')
-        df = df.set_index('Datetime')
+        df['rdt'] = df[('Info', 'RDT')] 
+        df = df.set_index(('Info', 'Time'))
         df = df.drop('Info', axis=1, level=0)
         df = df.dropna(axis=0, how='all')
     except Exception as e:
-        print(f"Error processing date/time: {e}")
+        print(f"Error processing rdt: {e}")
         sys.exit(1)
 
     if df.empty:
@@ -108,7 +108,7 @@ def parse_bandwidth_csv(filepath, mode, output_path):
     plt.grid(True, linestyle='solid', alpha=0.6)
 
     ax = plt.gca()
-    ax.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M:%S'))
+    # ax.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M:%S'))
     ax.xaxis.set_major_locator(plt.MaxNLocator(10))
     plt.xticks(rotation=30, ha='right')
 
