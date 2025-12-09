@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 
-
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
@@ -54,7 +53,7 @@ def parse_bandwidth_csv(filepath, mode, output_path):
     print(f"Mode: {mode}")
 
     type_colors = {'DRAM': 'tab:red', 'PMM': 'tab:orange', 'CXL': 'tab:green'}
-    type_styles = {'Read': '-', 'Write': '--', 'Total': 'solid'}
+    type_styles = {'Read': '-', 'Write': '-.', 'Total': '--'}
 
     all_skt_data = {}
 
@@ -81,27 +80,38 @@ def parse_bandwidth_csv(filepath, mode, output_path):
 
         all_skt_data[skt] = plot_data
 
+    time_index = pd.to_datetime(df.index, format="%H:%M:%S.%f")
+    time_seconds = (time_index - time_index[0]).total_seconds()
+    combined_total = None
+    if 'SKT0' in all_skt_data:
+        skt0 = all_skt_data['SKT0']
+        skt0_total = skt0[['DRAM_Read', 'DRAM_Write', 'PMM_Read', 'PMM_Write']].sum(axis=1)
+        cxl_components = {s: all_skt_data[s]['CXL_Read'] + all_skt_data[s]['CXL_Write'] for s in sockets}
+        cxl_total = pd.concat(cxl_components, axis=1).sum(axis=1) if cxl_components else pd.Series(0, index=skt0_total.index)
+        combined_total = skt0_total.add(cxl_total, fill_value=0)
     for skt in sockets:
         data = all_skt_data[skt]
 
         if mode == 'total':
-            plt.plot(data.index, data['DRAM_Read'] + data['DRAM_Write'], label=f'{skt} DRAM Total', color=type_colors['DRAM'], linestyle=type_styles['Total'])
+            plt.plot(time_seconds, data['DRAM_Read'] + data['DRAM_Write'], label=f'{skt} DRAM Total', color=type_colors['DRAM'], linestyle=type_styles['Total'])
             if data['PMM_Read'].sum() + data['PMM_Write'].sum() > 0:
-                plt.plot(data.index, data['PMM_Read'] + data['PMM_Write'], label=f'{skt} PMM Total', color=type_colors['PMM'], linestyle=type_styles['Total'])
+                plt.plot(time_seconds, data['PMM_Read'] + data['PMM_Write'], label=f'{skt} PMM Total', color=type_colors['PMM'], linestyle=type_styles['Total'])
             if data['CXL_Read'].sum() + data['CXL_Write'].sum() > 0:
-                plt.plot(data.index, data['CXL_Read'] + data['CXL_Write'], label=f'{skt} CXL Total', color=type_colors['CXL'], linestyle=type_styles['Total'])
+                plt.plot(time_seconds, data['CXL_Read'] + data['CXL_Write'], label=f'{skt} CXL Total', color=type_colors['CXL'], linestyle=type_styles['Total'])
         else:
-            plt.plot(data.index, data['DRAM_Read'], label=f'{skt} DRAM Read', color=type_colors['DRAM'], linestyle=type_styles['Read'])
-            plt.plot(data.index, data['DRAM_Write'], label=f'{skt} DRAM Write', color=type_colors['DRAM'], linestyle=type_styles['Write'])
+            plt.plot(time_seconds, data['DRAM_Read'], label=f'{skt} DRAM Read', color=type_colors['DRAM'], linestyle=type_styles['Read'])
+            plt.plot(time_seconds, data['DRAM_Write'], label=f'{skt} DRAM Write', color=type_colors['DRAM'], linestyle=type_styles['Write'])
             if data['PMM_Read'].sum() + data['PMM_Write'].sum() > 0:
-                plt.plot(data.index, data['PMM_Read'], label=f'{skt} PMM Read', color=type_colors['PMM'], linestyle=type_styles['Read'])
-                plt.plot(data.index, data['PMM_Write'], label=f'{skt} PMM Write', color=type_colors['PMM'], linestyle=type_styles['Write'])
+                plt.plot(time_seconds, data['PMM_Read'], label=f'{skt} PMM Read', color=type_colors['PMM'], linestyle=type_styles['Read'])
+                plt.plot(time_seconds, data['PMM_Write'], label=f'{skt} PMM Write', color=type_colors['PMM'], linestyle=type_styles['Write'])
             if data['CXL_Read'].sum() + data['CXL_Write'].sum() > 0:
-                plt.plot(data.index, data['CXL_Read'], label=f'{skt} CXL Read', color=type_colors['CXL'], linestyle=type_styles['Read'])
-                plt.plot(data.index, data['CXL_Write'], label=f'{skt} CXL Write', color=type_colors['CXL'], linestyle=type_styles['Write'])
+                plt.plot(time_seconds, data['CXL_Read'], label=f'{skt} CXL Read', color=type_colors['CXL'], linestyle=type_styles['Read'])
+                plt.plot(time_seconds, data['CXL_Write'], label=f'{skt} CXL Write', color=type_colors['CXL'], linestyle=type_styles['Write'])
 
+    if combined_total is not None and not combined_total.empty:
+        plt.plot(time_seconds, combined_total.values, label='Total SKT0 + CXL', color='tab:blue', linewidth=2,linestyle='solid')
     plt.title("Memory Bandwidth per Socket")
-    plt.xlabel("Time")
+    plt.xlabel("run time (s)")
     plt.ylabel("Bandwidth (MB/s)")
     plt.legend(loc='upper left', bbox_to_anchor=(1, 1), fontsize='small')
 
@@ -109,7 +119,8 @@ def parse_bandwidth_csv(filepath, mode, output_path):
 
     ax = plt.gca()
     # ax.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M:%S'))
-    ax.xaxis.set_major_locator(plt.MaxNLocator(10))
+    ax.xaxis.set_major_locator(plt.MaxNLocator(30))
+    ax.xaxis.set_minor_locator(plt.MaxNLocator(50))
     plt.xticks(rotation=30, ha='right')
 
     plt.tight_layout(rect=[0, 0, 0.85, 1])
